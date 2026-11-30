@@ -1,5 +1,5 @@
 #[doc(hidden)]
-pub use crate::aserror::AsDynError;
+pub use crate::aserror::{AsDynError, Source, SourceDeref, SourceFallback, TargetSource};
 #[doc(hidden)]
 pub use crate::display::AsDisplay;
 #[cfg(error_generic_member_access)]

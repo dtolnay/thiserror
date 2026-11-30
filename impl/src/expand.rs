@@ -48,17 +48,18 @@ fn impl_struct(input: Struct) -> TokenStream {
             let ty = unoptional_type(source_field.ty);
             error_inferred_bounds.insert(ty, quote!(::thiserror::#private::Error + 'static));
         }
-        let asref = if type_is_option(source_field.ty) {
-            Some(quote_spanned!(source.span()=> .as_ref()?))
+        let source_value = if type_is_option(source_field.ty) {
+            quote_spanned!(source.span()=> self.#source.as_ref()?)
         } else {
-            None
+            quote_spanned!(source.span()=> self.#source)
         };
-        let dyn_error = quote_spanned! {source_field.source_span()=>
-            self.#source #asref.as_dyn_error()
+        let source_ref = if type_is_option(source_field.ty) {
+            quote_spanned!(source.span()=> self.#source.as_ref()?)
+        } else {
+            quote_spanned!(source.span()=> &self.#source)
         };
-        Some(quote! {
-            ::core::option::Option::Some(#dyn_error)
-        })
+        let dyn_error = source_dyn_error(source_field, source_value, source_ref);
+        Some(dyn_error)
     } else {
         None
     };
@@ -245,17 +246,16 @@ fn impl_enum(input: Enum) -> TokenStream {
                     let ty = unoptional_type(source_field.ty);
                     error_inferred_bounds.insert(ty, quote!(::thiserror::#private::Error + 'static));
                 }
-                let asref = if type_is_option(source_field.ty) {
-                    Some(quote_spanned!(source.span()=> .as_ref()?))
-                } else {
-                    None
-                };
                 let varsource = quote!(source);
-                let dyn_error = quote_spanned! {source_field.source_span()=>
-                    #varsource #asref.as_dyn_error()
+                let source_value = if type_is_option(source_field.ty) {
+                    quote_spanned!(source.span()=> #varsource.as_ref()?)
+                } else {
+                    quote_spanned!(source.span()=> #varsource)
                 };
+                let source_ref = source_value.clone();
+                let dyn_error = source_dyn_error(source_field, source_value, source_ref);
                 quote! {
-                    #ty::#ident {#source: #varsource, ..} => ::core::option::Option::Some(#dyn_error),
+                    #ty::#ident {#source: #varsource, ..} => #dyn_error,
                 }
             } else {
                 quote! {
@@ -532,6 +532,23 @@ fn use_as_display(needs_as_display: bool) -> Option<TokenStream> {
         })
     } else {
         None
+    }
+}
+
+fn source_dyn_error(
+    source_field: &Field,
+    source_value: TokenStream,
+    source_ref: TokenStream,
+) -> TokenStream {
+    let span = source_field.source_span();
+    if source_field.attrs.from.is_some() && source_field.attrs.source.is_none() {
+        quote_spanned! {span=>
+            ::thiserror::#private::Source::new(#source_ref).as_source()
+        }
+    } else {
+        quote_spanned! {span=>
+            ::core::option::Option::Some(#source_value.as_dyn_error())
+        }
     }
 }
 
