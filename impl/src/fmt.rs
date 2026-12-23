@@ -90,6 +90,13 @@ impl Display<'_> {
                 Some(end_spec) => end_spec,
                 None => return Ok(()),
             };
+            if !read[..end_spec].is_empty() && !read.starts_with(':') {
+                // Not a valid argument reference, e.g. field access like
+                // {span.line}. Let rustc produce the diagnostic without
+                // inferring a bound from the trailing character.
+                out += &member.to_string();
+                continue;
+            }
             let mut bonus_display = false;
             let bound = match read[..end_spec].chars().next_back() {
                 Some('?') => Trait::Debug,
