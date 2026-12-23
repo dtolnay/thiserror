@@ -280,6 +280,7 @@ fn parse_token_expr(input: ParseStream, mut begin_expr: bool) -> Result<TokenStr
             || input.peek(Token![|])
             || input.peek(Token![%])
             || input.peek(Token![;])
+            || input.peek(Token![:])
             || input.peek(Token![*])
             || input.peek(Token![-]);
 

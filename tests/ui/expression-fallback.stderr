@@ -7,6 +7,7 @@ error: expected `,`, found `.`
 error: argument never used
  --> tests/ui/expression-fallback.rs:4:12
   |
+3 | #[derive(Error, Debug)]
 4 | #[error("".yellow)]
   |         -- ^^^^^^ argument never used
   |         |
