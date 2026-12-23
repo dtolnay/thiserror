@@ -131,3 +131,22 @@ fn test_turbofish() {
 
     assert("false 0 3", Error);
 }
+
+#[test]
+fn test_shorthand_in_struct_literal() {
+    #[derive(Debug)]
+    #[allow(dead_code)]
+    pub struct Pair<'a> {
+        first: &'a u8,
+        second: &'a u8,
+    }
+
+    #[derive(Error, Debug)]
+    #[error("{:?}", Pair { first: .a, second: .b })]
+    pub struct Error {
+        a: u8,
+        b: u8,
+    }
+
+    assert("Pair { first: 1, second: 2 }", Error { a: 1, b: 2 });
+}
