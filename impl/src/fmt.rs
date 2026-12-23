@@ -90,7 +90,10 @@ impl Display<'_> {
                 Some(end_spec) => end_spec,
                 None => return Ok(()),
             };
-            if !read[..end_spec].is_empty() && !read.starts_with(':') {
+            // Rustc permits whitespace after the argument ({0 } or {0 :?}) and
+            // at the end of the format spec ({0:? }).
+            let spec = read[..end_spec].trim();
+            if !spec.is_empty() && !spec.starts_with(':') {
                 // Not a valid argument reference, e.g. field access like
                 // {span.line}. Let rustc produce the diagnostic without
                 // inferring a bound from the trailing character.
@@ -98,7 +101,7 @@ impl Display<'_> {
                 continue;
             }
             let mut bonus_display = false;
-            let bound = match read[..end_spec].chars().next_back() {
+            let bound = match spec.chars().next_back() {
                 Some('?') => Trait::Debug,
                 Some('o') => Trait::Octal,
                 Some('x') => Trait::LowerHex,

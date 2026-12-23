@@ -227,6 +227,20 @@ fn test_trailing_comma() {
 }
 
 #[test]
+fn test_whitespace_in_spec() {
+    #[derive(Error, Debug)]
+    enum Error {
+        #[error("[{0 }] [{0 :? }]")]
+        TupleSpace(i32),
+        #[error("[{field }] [{field:x }]")]
+        StructSpace { field: usize },
+    }
+
+    assert("[0] [0]", Error::TupleSpace(0));
+    assert("[26] [1a]", Error::StructSpace { field: 26 });
+}
+
+#[test]
 fn test_field() {
     #[derive(Debug)]
     struct Inner {
