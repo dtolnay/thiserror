@@ -1,0 +1,12 @@
+error: invalid format string: field access isn't supported
+ --> tests/ui/field-access-fmt.rs:9:25
+  |
+9 | #[error("error at line {span.line}")]
+  |                         ^^^^^^^^^ not supported in format string
+  |
+  = note: consider moving this expression to a local variable and then using the local here instead
+help: consider using a positional formatting argument instead
+  |
+9 - #[error("error at line {span.line}")]
+9 + #[error("error at line {0}", span.line)]
+  |
