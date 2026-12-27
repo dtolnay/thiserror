@@ -490,3 +490,32 @@ fn test_fmt_path_inherited() {
     assert("777", Error::I64(0o777));
     assert("...false", Error::Other(false));
 }
+
+#[test]
+fn test_closing_brace_fill() {
+    // `}` is a fill character when immediately followed by an alignment
+    // sigil. The implied bound must come from the real format type (`?`),
+    // not from the fill character.
+    #[derive(Debug)]
+    struct OnlyDebug;
+
+    #[derive(Error, Debug)]
+    #[error("{0:}<12?}")]
+    struct FillBraceError<T>(T);
+
+    assert("OnlyDebug", FillBraceError(OnlyDebug));
+
+    #[derive(Error, Debug)]
+    #[error("{value:}^8x}")]
+    struct OtherFill {
+        value: u8,
+    }
+
+    assert("}}}ff}}}", OtherFill { value: 0xff });
+
+    #[derive(Error, Debug)]
+    #[error("{{escaped}} {0}")]
+    struct Escaped(u8);
+
+    assert("{escaped} 1", Escaped(1));
+}
