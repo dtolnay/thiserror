@@ -204,6 +204,13 @@ fn parse_token_expr(input: ParseStream, mut begin_expr: bool) -> Result<TokenStr
             continue;
         }
 
+        if input.peek(Token![..]) && !input.peek(Token![..=]) && !input.peek(Token![...]) {
+            let range: Token![..] = input.parse()?;
+            tokens.extend(range.into_token_stream());
+            begin_expr = true;
+            continue;
+        }
+
         if begin_expr && input.peek(Token![.]) {
             if input.peek2(Ident) {
                 input.parse::<Token![.]>()?;
