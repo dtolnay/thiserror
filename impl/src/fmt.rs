@@ -66,7 +66,7 @@ impl Display<'_> {
                         Err(_) => return Ok(()),
                     }
                 }
-                'a'..='z' | 'A'..='Z' | '_' => {
+                ch if ch == '_' || unicode_ident::is_xid_start(ch) => {
                     if read.starts_with("r#") {
                         continue;
                     }
@@ -302,13 +302,9 @@ fn take_int<'a>(read: &mut &'a str) -> &'a str {
 }
 
 fn take_ident<'a>(read: &mut &'a str) -> &'a str {
-    let mut ident_len = 0;
-    for ch in read.chars() {
-        match ch {
-            'a'..='z' | 'A'..='Z' | '0'..='9' | '_' => ident_len += 1,
-            _ => break,
-        }
-    }
+    let ident_len = read
+        .find(|ch| !unicode_ident::is_xid_continue(ch))
+        .unwrap_or(read.len());
     let (ident, rest) = read.split_at(ident_len);
     *read = rest;
     ident
