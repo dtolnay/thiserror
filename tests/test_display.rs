@@ -493,9 +493,8 @@ fn test_fmt_path_inherited() {
 
 #[test]
 fn test_closing_brace_fill() {
-    // `}` is a fill character when immediately followed by an alignment
-    // sigil. The implied bound must come from the real format type (`?`),
-    // not from the fill character.
+    // '}' is a fill character when immediately followed by an alignment sigil.
+    // The implied bound must have taken into account the real format type '?'.
     #[derive(Debug)]
     struct OnlyDebug;
 
