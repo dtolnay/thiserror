@@ -203,3 +203,48 @@ fn test_multiple_bound() {
     let error = Error { thing: 0xFFi32 };
     assert_eq!(error.to_string(), "0xff 0xFF");
 }
+
+#[derive(Debug, Error)]
+#[error("{0:?}")]
+struct ArrayError<T>([T; 2]);
+
+#[derive(Debug, Error)]
+#[error("{0:?}")]
+struct TupleError<T>((T, T));
+
+#[derive(Debug, Error)]
+#[error("{0}")]
+struct RefError<'a, T>(&'a T);
+
+#[derive(Debug, Error)]
+#[error("{0:?}")]
+struct VecRefError<'a, T>(Vec<&'a T>);
+
+#[derive(Debug, Error)]
+#[error("{0:?}")]
+struct VecError<T>(Vec<T>);
+
+#[derive(Debug, Error)]
+#[error("{0:?}")]
+struct SliceError<'a, T>(&'a [T]);
+
+#[derive(Debug, Error)]
+enum NestedError<T> {
+    #[error("{values:?}")]
+    Array { values: [T; 2] },
+}
+
+#[test]
+fn format_generic_shapes() {
+    assert_eq!(ArrayError([1, 2]).to_string(), "[1, 2]");
+    assert_eq!(TupleError((1, 2)).to_string(), "(1, 2)");
+    assert_eq!(RefError(&1).to_string(), "1");
+    assert_eq!(VecRefError(vec![&1, &2]).to_string(), "[1, 2]");
+    assert_eq!(VecError(vec![1, 2]).to_string(), "[1, 2]");
+    assert_eq!(SliceError(&[1, 2]).to_string(), "[1, 2]");
+    assert_eq!(NestedError::Array { values: [1, 2] }.to_string(), "[1, 2]");
+    assert_eq!(RefError(&DisplayOnly).to_string(), "display only");
+    // Bounds belong on the generated impls rather than the type definition.
+    let _ = ArrayError([NoFormat, NoFormat]);
+    let _ = RefError(&NoFormat);
+}
