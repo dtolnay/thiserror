@@ -16,6 +16,15 @@ This library provides a convenient derive macro for the standard library's
 thiserror = "2"
 ```
 
+On targets without the standard library, disable the default `std` feature
+and use Rust 1.81 or later. Earlier compilers require `std` because
+`core::error::Error` was not yet stable.
+
+```toml
+[dependencies]
+thiserror = { version = "2", default-features = false }
+```
+
 <br>
 
 ## Example
