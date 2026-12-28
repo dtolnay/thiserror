@@ -200,7 +200,9 @@ fn impl_struct(input: Struct) -> TokenStream {
         })
     });
 
-    if input.generics.type_params().next().is_some() {
+    if input.generics.type_params().next().is_some()
+        || input.generics.const_params().next().is_some()
+    {
         let self_token = <Token![Self]>::default();
         error_inferred_bounds.insert(self_token, Trait::Debug);
         error_inferred_bounds.insert(self_token, Trait::Display);
@@ -483,7 +485,9 @@ fn impl_enum(input: Enum) -> TokenStream {
         })
     });
 
-    if input.generics.type_params().next().is_some() {
+    if input.generics.type_params().next().is_some()
+        || input.generics.const_params().next().is_some()
+    {
         let self_token = <Token![Self]>::default();
         error_inferred_bounds.insert(self_token, Trait::Debug);
         error_inferred_bounds.insert(self_token, Trait::Display);
