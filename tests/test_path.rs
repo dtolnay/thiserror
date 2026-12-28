@@ -52,3 +52,14 @@ fn test_display() {
     assert("failed to read '/thiserror'", EnumPathBuf::Read(file));
     assert("failed to read '/thiserror'", StructPath::ref_cast(path));
 }
+
+#[test]
+fn test_unicode_path() {
+    #[derive(Error, Debug)]
+    #[error("failed to read '{路径}'")]
+    struct Error {
+        路径: PathBuf,
+    }
+
+    assert("failed to read 'input'", Error { 路径: PathBuf::from("input") });
+}

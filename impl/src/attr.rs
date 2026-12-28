@@ -248,6 +248,13 @@ fn parse_token_expr(input: ParseStream, mut begin_expr: bool) -> Result<TokenStr
             }
         }
 
+        if input.peek(Token![..]) && !input.peek(Token![..=]) && !input.peek(Token![...]) {
+            let range: Token![..] = input.parse()?;
+            tokens.extend(range.into_token_stream());
+            begin_expr = true;
+            continue;
+        }
+
         let closes_turbofish = if input.peek(Token![<]) {
             if turbofish > 0 || follows_path_sep(&tokens) {
                 turbofish += 1;

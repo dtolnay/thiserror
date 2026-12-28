@@ -66,7 +66,7 @@ impl Display<'_> {
                         Err(_) => return Ok(()),
                     }
                 }
-                'a'..='z' | 'A'..='Z' | '_' => {
+                ch if ch == '_' || unicode_ident::is_xid_start(ch) => {
                     if read.starts_with("r#") {
                         continue;
                     }
@@ -86,8 +86,16 @@ impl Display<'_> {
                 }
                 _ => continue,
             };
-            let end_spec = match read.find('}') {
-                Some(end_spec) => end_spec,
+            // '}' is a legal fill character when it is the first character of
+            // the format spec and is immediately followed by an alignment
+            // marker (`{0:}<12?}`).
+            let skip_fill = if read.starts_with(":}") && read[2..].starts_with(['<', '^', '>']) {
+                3
+            } else {
+                0
+            };
+            let end_spec = match read[skip_fill..].find('}') {
+                Some(end_spec) => skip_fill + end_spec,
                 None => return Ok(()),
             };
             // Rustc permits whitespace after the argument ({0 } or {0 :?}) and
@@ -294,13 +302,9 @@ fn take_int<'a>(read: &mut &'a str) -> &'a str {
 }
 
 fn take_ident<'a>(read: &mut &'a str) -> &'a str {
-    let mut ident_len = 0;
-    for ch in read.chars() {
-        match ch {
-            'a'..='z' | 'A'..='Z' | '0'..='9' | '_' => ident_len += 1,
-            _ => break,
-        }
-    }
+    let ident_len = read
+        .find(|ch| !unicode_ident::is_xid_continue(ch))
+        .unwrap_or(read.len());
     let (ident, rest) = read.split_at(ident_len);
     *read = rest;
     ident
