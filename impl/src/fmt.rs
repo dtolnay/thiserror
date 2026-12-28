@@ -86,8 +86,20 @@ impl Display<'_> {
                 }
                 _ => continue,
             };
-            let end_spec = match read.find('}') {
-                Some(end_spec) => end_spec,
+            // `}` is a legal fill character when it is the first character of
+            // the format spec and is immediately followed by an alignment
+            // marker (`{0:}<12?}`). That fill is not the placeholder's closer.
+            let mut search_from = 0;
+            if let Some(rest) = read.strip_prefix(':') {
+                let mut chars = rest.chars();
+                if chars.next() == Some('}') {
+                    if matches!(chars.next(), Some('<' | '^' | '>')) {
+                        search_from = ":}".len();
+                    }
+                }
+            }
+            let end_spec = match read[search_from..].find('}') {
+                Some(end_spec) => search_from + end_spec,
                 None => return Ok(()),
             };
             // Rustc permits whitespace after the argument ({0 } or {0 :?}) and
