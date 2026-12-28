@@ -1,5 +1,6 @@
 #![allow(
     clippy::elidable_lifetime_names,
+    clippy::items_after_statements,
     clippy::needless_lifetimes,
     clippy::needless_raw_string_hashes,
     clippy::trivially_copy_pass_by_ref,
