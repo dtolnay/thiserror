@@ -519,3 +519,15 @@ fn test_closing_brace_fill() {
 
     assert("{escaped} 1", Escaped(1));
 }
+
+#[test]
+fn test_unicode_shorthand() {
+    #[derive(Error, Debug)]
+    #[error("{café} {échec:x}")]
+    struct Error<T, U> {
+        café: T,
+        échec: U,
+    }
+
+    assert("oops ff", Error { café: "oops", échec: 255u8 });
+}
