@@ -332,6 +332,23 @@ fn test_macro_rules_message_from_call_site() {
 }
 
 #[test]
+fn test_unnamed_width_and_precision_parameters() {
+    #[derive(Error, Debug)]
+    #[error("[{0:1$}] [{2:.3$}]")]
+    struct Error(u8, usize, f64, usize);
+
+    assert("[    1] [1.23]", Error(1, 5, 1.2345, 2));
+
+    #[derive(Error, Debug)]
+    enum EnumError {
+        #[error("[{0:1$}]")]
+        Variant(u8, usize),
+    }
+
+    assert("[    1]", EnumError::Variant(1, 5));
+}
+
+#[test]
 fn test_raw() {
     #[derive(Error, Debug)]
     #[error("braced raw error: {fn}")]
