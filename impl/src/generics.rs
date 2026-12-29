@@ -24,24 +24,37 @@ impl<'a> ParamsInScope<'a> {
 }
 
 fn crawl(in_scope: &ParamsInScope, ty: &Type, found: &mut bool) {
-    if let Type::Path(ty) = ty {
-        if let Some(qself) = &ty.qself {
-            crawl(in_scope, &qself.ty, found);
-        } else {
-            let front = ty.path.segments.first().unwrap();
-            if front.arguments.is_none() && in_scope.names.contains(&front.ident) {
-                *found = true;
+    match ty {
+        Type::Array(ty) => crawl(in_scope, &ty.elem, found),
+        Type::Group(ty) => crawl(in_scope, &ty.elem, found),
+        Type::Paren(ty) => crawl(in_scope, &ty.elem, found),
+        Type::Reference(ty) => crawl(in_scope, &ty.elem, found),
+        Type::Slice(ty) => crawl(in_scope, &ty.elem, found),
+        Type::Tuple(ty) => {
+            for elem in &ty.elems {
+                crawl(in_scope, elem, found);
             }
         }
-        for segment in &ty.path.segments {
-            if let PathArguments::AngleBracketed(arguments) = &segment.arguments {
-                for arg in &arguments.args {
-                    if let GenericArgument::Type(ty) = arg {
-                        crawl(in_scope, ty, found);
+        Type::Path(ty) => {
+            if let Some(qself) = &ty.qself {
+                crawl(in_scope, &qself.ty, found);
+            } else {
+                let front = ty.path.segments.first().unwrap();
+                if front.arguments.is_none() && in_scope.names.contains(&front.ident) {
+                    *found = true;
+                }
+            }
+            for segment in &ty.path.segments {
+                if let PathArguments::AngleBracketed(arguments) = &segment.arguments {
+                    for arg in &arguments.args {
+                        if let GenericArgument::Type(ty) = arg {
+                            crawl(in_scope, ty, found);
+                        }
                     }
                 }
             }
         }
+        _ => {}
     }
 }
 
