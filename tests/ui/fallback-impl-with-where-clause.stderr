@@ -1,0 +1,17 @@
+error: expected attribute arguments in parentheses: #[error(...)]
+ --> tests/ui/fallback-impl-with-where-clause.rs:4:3
+  |
+4 | #[error]
+  |   ^^^^^
+
+error: expected attribute arguments in parentheses: #[error(...)]
+  --> tests/ui/fallback-impl-with-where-clause.rs:10:3
+   |
+10 | #[error]
+   |   ^^^^^
+
+error: expected attribute arguments in parentheses: #[error(...)]
+  --> tests/ui/fallback-impl-with-where-clause.rs:20:3
+   |
+20 | #[error]
+   |   ^^^^^
