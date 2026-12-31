@@ -582,9 +582,8 @@ fn type_parameter_of_option(ty: &Type) -> Option<&Type> {
         return None;
     }
 
-    let bracketed = match &last.arguments {
-        PathArguments::AngleBracketed(bracketed) => bracketed,
-        _ => return None,
+    let PathArguments::AngleBracketed(bracketed) = &last.arguments else {
+        return None;
     };
 
     if bracketed.args.len() != 1 {

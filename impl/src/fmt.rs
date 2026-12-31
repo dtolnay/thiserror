@@ -48,9 +48,8 @@ impl Display<'_> {
                 read = &read[1..];
                 continue;
             }
-            let next = match read.chars().next() {
-                Some(next) => next,
-                None => return Ok(()),
+            let Some(next) = read.chars().next() else {
+                return Ok(());
             };
             let member = match next {
                 '0'..='9' => {
@@ -126,12 +125,9 @@ impl Display<'_> {
                 }
             };
             infinite_recursive |= member == *"self" && bound == Trait::Display;
-            let field = match member_index.get(&member) {
-                Some(&field) => field,
-                None => {
-                    out += &member.to_string();
-                    continue;
-                }
+            let Some(&field) = member_index.get(&member) else {
+                out += &member.to_string();
+                continue;
             };
             implied_bounds.insert((field, bound));
             let formatvar_prefix = if bonus_display {
