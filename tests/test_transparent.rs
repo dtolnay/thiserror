@@ -171,7 +171,7 @@ fn test_inherent_as_dyn_error_does_not_shadow_conversion() {
     impl Inner {
         // An inherent method with the same name as thiserror's hidden conversion
         // helper used to shadow it through method-call resolution.
-        #[allow(dead_code)]
+        #[allow(dead_code, clippy::unused_self)]
         fn as_dyn_error(&self) -> &(dyn std::error::Error + 'static) {
             static OTHER: Other = Other;
             &OTHER
