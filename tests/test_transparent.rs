@@ -1,7 +1,7 @@
 #![allow(clippy::items_after_statements)]
 
 use anyhow::anyhow;
-use std::error::Error as _;
+use std::error::Error as StdError;
 use std::io;
 use thiserror::Error;
 
@@ -126,4 +126,18 @@ fn test_non_static() {
     };
     assert_eq!("unexpected token: \"error\"", error.to_string());
     assert!(error.source().is_none());
+}
+
+#[test]
+fn test_box_self() {
+    #[derive(Error, Debug)]
+    pub enum MyError<Payload, const C: bool> {
+        #[error(transparent)]
+        #[allow(dead_code)]
+        Recurse(Box<MyError<Payload, C>>),
+        #[error("Payload")]
+        Payload(Payload),
+    }
+
+    let _: &dyn StdError = &MyError::Payload::<_, false>("Hello");
 }
