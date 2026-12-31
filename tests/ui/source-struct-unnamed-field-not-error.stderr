@@ -14,7 +14,7 @@ note: the trait `std::error::Error` must be implemented
  --> $RUST/core/src/error.rs
   |
   | pub trait Error: Debug + Display {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |           ^^^^^
   = help: items from traits can only be used if the trait is implemented and in scope
   = note: the following trait defines an item `as_dyn_error`, perhaps you need to implement it:
           candidate #1: `thiserror::__private27::AsDynError`
