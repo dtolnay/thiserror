@@ -68,13 +68,6 @@ fn main() {
     if consider_rustc_bootstrap {
         println!("cargo:rerun-if-env-changed=RUSTC_BOOTSTRAP");
     }
-
-    // core::error::Error stabilized in Rust 1.81
-    // https://blog.rust-lang.org/2024/09/05/Rust-1.81.0.html#coreerrorerror
-    let rustc = rustc_minor_version();
-    if cfg!(not(feature = "std")) && rustc.is_some_and(|rustc| rustc < 81) {
-        println!("cargo:rustc-cfg=feature=\"std\"");
-    }
 }
 
 fn compile_probe(rustc_bootstrap: bool) -> bool {
@@ -163,17 +156,6 @@ fn compile_probe(rustc_bootstrap: bool) -> bool {
     }
 
     success
-}
-
-fn rustc_minor_version() -> Option<u32> {
-    let rustc = cargo_env_var("RUSTC");
-    let output = Command::new(rustc).arg("--version").output().ok()?;
-    let version = str::from_utf8(&output.stdout).ok()?;
-    let mut pieces = version.split('.');
-    if pieces.next() != Some("rustc 1") {
-        return None;
-    }
-    pieces.next()?.parse().ok()
 }
 
 fn cargo_env_var(key: &str) -> OsString {
