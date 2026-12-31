@@ -248,3 +248,20 @@ fn format_generic_shapes() {
     let _ = ArrayError([NoFormat, NoFormat]);
     let _ = RefError(&NoFormat);
 }
+
+#[test]
+fn test_recursive_generic_source() {
+    #[derive(Error, Debug)]
+    enum MyError<T: 'static> {
+        #[error("recursive error")]
+        Recurse(#[source] Box<Self>),
+        #[error("payload: {0:?}")]
+        Payload(T),
+    }
+
+    let error = MyError::Recurse(Box::new(MyError::Payload(42)));
+    let error: &dyn std::error::Error = &error;
+    let source = error.source().unwrap();
+    assert_eq!(source.to_string(), "payload: 42");
+    assert!(source.source().is_none());
+}

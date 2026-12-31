@@ -120,6 +120,21 @@ pub enum DataStoreError {
   }
   ```
 
+  For a generic error with a boxed recursive source, using `Box<Self>` can
+  avoid a recursive inferred trait bound from `Box<MyError<T>>`. The `'static`
+  bound on the payload in this example is needed because `source()` returns
+  `Option<&(dyn Error + 'static)>`.
+
+  ```rust
+  #[derive(Error, Debug)]
+  pub enum MyError<T: 'static> {
+      #[error("recursive error")]
+      Recurse(#[source] Box<Self>),
+      #[error("payload: {0:?}")]
+      Payload(T),
+  }
+  ```
+
 - The Error trait's `provide()` method is implemented to provide whichever field
   has a type named `Backtrace`, if any, as a `std::backtrace::Backtrace`. Using
   `Backtrace` in errors requires a nightly compiler with Rust version 1.73 or

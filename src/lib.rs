@@ -156,6 +156,26 @@
 //!   # }
 //!   ```
 //!
+//!   For a generic error with a boxed recursive source, using `Box<Self>` can
+//!   avoid a recursive inferred trait bound from `Box<MyError<T>>`. The `'static`
+//!   bound on the payload in this example is needed because `source()` returns
+//!   `Option<&(dyn Error + 'static)>`.
+//!
+//!   ```rust
+//!   # use thiserror::Error;
+//!   #
+//!   #[derive(Error, Debug)]
+//!   pub enum MyError<T: 'static> {
+//!       #[error("recursive error")]
+//!       Recurse(#[source] Box<Self>),
+//!       #[error("payload: {0:?}")]
+//!       Payload(T),
+//!   }
+//!   #
+//!   # let error = MyError::Recurse(Box::new(MyError::Payload(42)));
+//!   # assert_eq!(std::error::Error::source(&error).unwrap().to_string(), "payload: 42");
+//!   ```
+//!
 //! - The Error trait's [`provide()`] method is implemented to provide whichever
 //!   field has a type named `Backtrace`, if any, as a
 //!   [`std::backtrace::Backtrace`]. Using `Backtrace` in errors requires a
