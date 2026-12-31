@@ -529,7 +529,13 @@ fn test_unicode_shorthand() {
         échec: U,
     }
 
-    assert("oops ff", Error { café: "oops", échec: 255u8 });
+    assert(
+        "oops ff",
+        Error {
+            café: "oops",
+            échec: 255u8,
+        },
+    );
 }
 
 #[test]

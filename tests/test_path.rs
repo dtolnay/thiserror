@@ -61,5 +61,10 @@ fn test_unicode_path() {
         路径: PathBuf,
     }
 
-    assert("failed to read 'input'", Error { 路径: PathBuf::from("input") });
+    assert(
+        "failed to read 'input'",
+        Error {
+            路径: PathBuf::from("input"),
+        },
+    );
 }
