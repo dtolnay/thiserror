@@ -1,0 +1,7 @@
+error[E0275]: overflow evaluating the requirement `&MyError<&str>: CoerceUnsized<&dyn std::error::Error>`
+  --> tests/ui/recursive-bound-overflow.rs:14:25
+   |
+14 |     let _: &dyn Error = &MyError::Payload("Hello");
+   |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: required for the cast from `&MyError<&str>` to `&dyn std::error::Error`
