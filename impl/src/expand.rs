@@ -282,7 +282,7 @@ fn impl_enum(input: Enum) -> TokenStream {
             let ident = &variant.ident;
             match (variant.backtrace_field(), variant.source_field()) {
                 (Some(backtrace_field), Some(source_field))
-                    if backtrace_field.attrs.backtrace.is_none() =>
+                    if backtrace_field.member != source_field.member =>
                 {
                     let backtrace = &backtrace_field.member;
                     let source = &source_field.member;
@@ -321,9 +321,7 @@ fn impl_enum(input: Enum) -> TokenStream {
                         }
                     }
                 }
-                (Some(backtrace_field), Some(source_field))
-                    if backtrace_field.member == source_field.member =>
-                {
+                (Some(backtrace_field), Some(source_field)) => {
                     let backtrace = &backtrace_field.member;
                     let varsource = quote!(source);
                     let source_provide = if type_is_option(source_field.ty) {
@@ -344,7 +342,7 @@ fn impl_enum(input: Enum) -> TokenStream {
                         }
                     }
                 }
-                (Some(backtrace_field), _) => {
+                (Some(backtrace_field), None) => {
                     let backtrace = &backtrace_field.member;
                     let body = if type_is_option(backtrace_field.ty) {
                         quote! {

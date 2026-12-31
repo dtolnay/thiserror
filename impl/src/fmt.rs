@@ -147,7 +147,9 @@ impl Display<'_> {
                     format_ident!("{}_{}", formatvar_prefix, ident.to_string())
                 }
             });
-            while user_named_args.contains(&formatvar) {
+            while user_named_args.contains(&formatvar)
+                || member_index.contains_key(&MemberUnraw::Named(formatvar.clone()))
+            {
                 formatvar = IdentUnraw::new(format_ident!("_{}", formatvar.to_string()));
             }
             formatvar.set_span(span);

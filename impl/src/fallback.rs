@@ -7,6 +7,7 @@ use syn::DeriveInput;
 pub(crate) fn expand(input: &DeriveInput, error: syn::Error) -> TokenStream {
     let ty = call_site_ident(&input.ident);
     let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
+    let predicates = where_clause.into_iter().flat_map(|w| &w.predicates);
 
     let error = error.to_compile_error();
 
@@ -15,8 +16,9 @@ pub(crate) fn expand(input: &DeriveInput, error: syn::Error) -> TokenStream {
 
         #[allow(unused_qualifications)]
         #[automatically_derived]
-        impl #impl_generics ::thiserror::#private::Error for #ty #ty_generics #where_clause
+        impl #impl_generics ::thiserror::#private::Error for #ty #ty_generics
         where
+            #(#predicates,)*
             // Work around trivial bounds being unstable.
             // https://github.com/rust-lang/rust/issues/48214
             for<'workaround> #ty #ty_generics: ::core::fmt::Debug,
