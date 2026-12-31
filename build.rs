@@ -20,7 +20,6 @@ fn main() {
 
     println!("cargo:rustc-check-cfg=cfg(error_generic_member_access)");
     println!("cargo:rustc-check-cfg=cfg(thiserror_nightly_testing)");
-    println!("cargo:rustc-check-cfg=cfg(thiserror_no_backtrace_type)");
 
     let out_dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let patch_version = env::var("CARGO_PKG_VERSION_PATCH").unwrap();
@@ -75,16 +74,6 @@ fn main() {
     let rustc = rustc_minor_version();
     if cfg!(not(feature = "std")) && rustc.is_some_and(|rustc| rustc < 81) {
         println!("cargo:rustc-cfg=feature=\"std\"");
-    }
-
-    let Some(rustc) = rustc else {
-        return;
-    };
-
-    // std::backtrace::Backtrace stabilized in Rust 1.65
-    // https://blog.rust-lang.org/2022/11/03/Rust-1.65.0.html#stabilized-apis
-    if rustc < 65 {
-        println!("cargo:rustc-cfg=thiserror_no_backtrace_type");
     }
 }
 
