@@ -224,9 +224,10 @@ fn check_field_attrs(fields: &[Field]) -> Result<()> {
 fn contains_non_static_lifetime(ty: &Type) -> bool {
     match ty {
         Type::Path(ty) => {
-            let bracketed = match &ty.path.segments.last().unwrap().arguments {
-                PathArguments::AngleBracketed(bracketed) => bracketed,
-                _ => return false,
+            let PathArguments::AngleBracketed(bracketed) =
+                &ty.path.segments.last().unwrap().arguments
+            else {
+                return false;
             };
             for arg in &bracketed.args {
                 match arg {

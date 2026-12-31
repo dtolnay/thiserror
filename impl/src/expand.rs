@@ -7,7 +7,9 @@ use crate::unraw::MemberUnraw;
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::{format_ident, quote, quote_spanned, ToTokens};
 use std::collections::BTreeSet as Set;
-use syn::{DeriveInput, GenericArgument, PathArguments, Result, Token, Type};
+use syn::{
+    DeriveInput, GenericArgument, GenericParam, Generics, PathArguments, Result, Token, Type,
+};
 
 pub fn derive(input: &DeriveInput) -> TokenStream {
     match try_expand(input) {
@@ -35,7 +37,8 @@ fn impl_struct(input: Struct) -> TokenStream {
 
     let source_body = if let Some(transparent_attr) = &input.attrs.transparent {
         let only_field = &input.fields[0];
-        if only_field.contains_generic {
+        if only_field.contains_generic && !is_box_self(&input.ident, input.generics, only_field.ty)
+        {
             error_inferred_bounds.insert(only_field.ty, quote!(::thiserror::#private::Error));
         }
         let member = &only_field.member;
@@ -46,7 +49,11 @@ fn impl_struct(input: Struct) -> TokenStream {
         let source = &source_field.member;
         if source_field.contains_generic {
             let ty = unoptional_type(source_field.ty);
-            error_inferred_bounds.insert(ty, quote!(::thiserror::#private::Error + 'static));
+            if is_box_self(&input.ident, input.generics, source_field.ty) {
+                error_inferred_bounds.insert(ty, quote!('static));
+            } else {
+                error_inferred_bounds.insert(ty, quote!(::thiserror::#private::Error + 'static));
+            }
         }
         let asref = if type_is_option(source_field.ty) {
             Some(quote_spanned!(source.span()=> .as_ref()?))
@@ -125,10 +132,13 @@ fn impl_struct(input: Struct) -> TokenStream {
 
     let mut display_implied_bounds = Set::new();
     let display_body = if input.attrs.transparent.is_some() {
-        let only_field = &input.fields[0].member;
-        display_implied_bounds.insert((0, Trait::Display));
+        let only_field = &input.fields[0];
+        if !is_box_self(&input.ident, input.generics, only_field.ty) {
+            display_implied_bounds.insert((0, Trait::Display));
+        }
+        let transparent_member = &only_field.member;
         Some(quote! {
-            ::core::fmt::Display::fmt(&self.#only_field, __formatter)
+            ::core::fmt::Display::fmt(&self.#transparent_member, __formatter)
         })
     } else if let Some(display) = &input.attrs.display {
         display_implied_bounds.clone_from(&display.implied_bounds);
@@ -229,7 +239,9 @@ fn impl_enum(input: Enum) -> TokenStream {
             let ident = &variant.ident;
             if let Some(transparent_attr) = &variant.attrs.transparent {
                 let only_field = &variant.fields[0];
-                if only_field.contains_generic {
+                if only_field.contains_generic
+                    && !is_box_self(&input.ident, input.generics, only_field.ty)
+                {
                     error_inferred_bounds.insert(only_field.ty, quote!(::thiserror::#private::Error));
                 }
                 let member = &only_field.member;
@@ -243,7 +255,11 @@ fn impl_enum(input: Enum) -> TokenStream {
                 let source = &source_field.member;
                 if source_field.contains_generic {
                     let ty = unoptional_type(source_field.ty);
-                    error_inferred_bounds.insert(ty, quote!(::thiserror::#private::Error + 'static));
+                    if is_box_self(&input.ident, input.generics, source_field.ty) {
+                        error_inferred_bounds.insert(ty, quote!('static));
+                    } else {
+                        error_inferred_bounds.insert(ty, quote!(::thiserror::#private::Error + 'static));
+                    }
                 }
                 let asref = if type_is_option(source_field.ty) {
                     Some(quote_spanned!(source.span()=> .as_ref()?))
@@ -405,12 +421,15 @@ fn impl_enum(input: Enum) -> TokenStream {
                 });
                 quote!(#fmt_path(#(#vars,)* __formatter))
             } else {
-                let only_field = match &variant.fields[0].member {
+                let only_field = &variant.fields[0];
+                let transparent_member = match &only_field.member {
                     MemberUnraw::Named(ident) => ident.to_local(),
                     MemberUnraw::Unnamed(index) => format_ident!("_{}", index),
                 };
-                display_implied_bounds.insert((0, Trait::Display));
-                quote!(::core::fmt::Display::fmt(#only_field, __formatter))
+                if !is_box_self(&input.ident, input.generics, only_field.ty) {
+                    display_implied_bounds.insert((0, Trait::Display));
+                }
+                quote!(::core::fmt::Display::fmt(#transparent_member, __formatter))
             };
             for (field, bound) in display_implied_bounds {
                 let field = &variant.fields[field];
@@ -563,28 +582,70 @@ fn from_initializer(
 }
 
 fn type_is_option(ty: &Type) -> bool {
-    type_parameter_of_option(ty).is_some()
+    type_parameter_of(ty, "Option").is_some()
 }
 
 fn unoptional_type(ty: &Type) -> TokenStream {
-    let unoptional = type_parameter_of_option(ty).unwrap_or(ty);
+    let unoptional = type_parameter_of(ty, "Option").unwrap_or(ty);
     quote!(#unoptional)
 }
 
-fn type_parameter_of_option(ty: &Type) -> Option<&Type> {
+fn is_box_self(self_ident: &Ident, self_generics: &Generics, field: &Type) -> bool {
+    let Some(Type::Path(inner)) = type_parameter_of(field, "Box") else {
+        return false;
+    };
+
+    if inner.qself.is_some() || inner.path.leading_colon.is_some() || inner.path.segments.len() != 1
+    {
+        return false;
+    }
+
+    let segment = inner.path.segments.last().unwrap();
+    if segment.ident != *self_ident {
+        return false;
+    }
+
+    let PathArguments::AngleBracketed(arguments) = &segment.arguments else {
+        return false;
+    };
+
+    arguments.args.len() == self_generics.params.len()
+        && arguments
+            .args
+            .iter()
+            .zip(&self_generics.params)
+            .all(|(arg, param)| match (arg, param) {
+                (GenericArgument::Lifetime(arg), GenericParam::Lifetime(param)) => {
+                    *arg == param.lifetime
+                }
+                (
+                    GenericArgument::Type(Type::Path(arg)),
+                    GenericParam::Type(_) | GenericParam::Const(_),
+                ) => {
+                    arg.qself.is_none()
+                        && arg.path.get_ident().is_some_and(|arg| match param {
+                            GenericParam::Type(param) => *arg == param.ident,
+                            GenericParam::Const(param) => *arg == param.ident,
+                            GenericParam::Lifetime(_) => unreachable!(),
+                        })
+                }
+                _ => false,
+            })
+}
+
+fn type_parameter_of<'a>(ty: &'a Type, expected: &str) -> Option<&'a Type> {
     let path = match ty {
         Type::Path(ty) => &ty.path,
         _ => return None,
     };
 
     let last = path.segments.last().unwrap();
-    if last.ident != "Option" {
+    if last.ident != expected {
         return None;
     }
 
-    let bracketed = match &last.arguments {
-        PathArguments::AngleBracketed(bracketed) => bracketed,
-        _ => return None,
+    let PathArguments::AngleBracketed(bracketed) = &last.arguments else {
+        return None;
     };
 
     if bracketed.args.len() != 1 {

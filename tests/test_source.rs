@@ -80,3 +80,17 @@ fn test_not_source() {
     assert_eq!(error.to_string(), "S ==> D");
     assert!(error.source().is_none());
 }
+
+#[test]
+fn test_box_self() {
+    #[derive(Error, Debug)]
+    pub enum MyError<Payload, const C: bool> {
+        #[error("Recurse")]
+        #[allow(dead_code)]
+        Recurse(#[source] Box<MyError<Payload, C>>),
+        #[error("Payload")]
+        Payload(Payload),
+    }
+
+    let _: &dyn StdError = &MyError::Payload::<_, false>("Hello");
+}
