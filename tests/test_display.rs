@@ -354,6 +354,34 @@ fn test_raw_enum() {
 }
 
 #[test]
+fn test_raw_gen() {
+    #[derive(Error, Debug)]
+    #[error("braced raw gen: {gen}, {}", .r#gen)]
+    struct Error {
+        r#gen: u64,
+    }
+
+    assert("braced raw gen: 1, 1", Error { r#gen: 1 });
+}
+
+#[test]
+fn test_raw_gen_macro_rules() {
+    macro_rules! decl_error {
+        ($field:ident) => {
+            #[derive(Error, Debug)]
+            #[error("{}", .$field)]
+            struct Error {
+                $field: u64,
+            }
+        };
+    }
+
+    decl_error!(r#gen);
+
+    assert("1", Error { r#gen: 1 });
+}
+
+#[test]
 fn test_keyword() {
     #[derive(Error, Debug)]
     #[error("error: {type}", type = 1)]
