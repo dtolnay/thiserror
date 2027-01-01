@@ -25,14 +25,14 @@ pub struct BoxedSource {
 
 #[test]
 fn test_implicit_source() {
-    let io = io::Error::new(io::ErrorKind::Other, "oh no!");
+    let io = io::Error::other("oh no!");
     let error = ImplicitSource { source: io };
     error.source().unwrap().downcast_ref::<io::Error>().unwrap();
 }
 
 #[test]
 fn test_explicit_source() {
-    let io = io::Error::new(io::ErrorKind::Other, "oh no!");
+    let io = io::Error::other("oh no!");
     let error = ExplicitSource {
         source: String::new(),
         io,
@@ -42,7 +42,7 @@ fn test_explicit_source() {
 
 #[test]
 fn test_boxed_source() {
-    let source = Box::new(io::Error::new(io::ErrorKind::Other, "oh no!"));
+    let source = Box::new(io::Error::other("oh no!"));
     let error = BoxedSource { source };
     error.source().unwrap().downcast_ref::<io::Error>().unwrap();
 }
@@ -79,4 +79,38 @@ fn test_not_source() {
     };
     assert_eq!(error.to_string(), "S ==> D");
     assert!(error.source().is_none());
+}
+
+#[test]
+fn test_box_self() {
+    #[derive(Error, Debug)]
+    pub enum MyError<Payload, const C: bool> {
+        #[error("Recurse")]
+        #[allow(dead_code)]
+        Recurse(#[source] Box<Self>),
+        #[error("Optional")]
+        #[allow(dead_code)]
+        Optional(#[source] Option<Box<Self>>),
+        #[error("Payload")]
+        Payload(Payload),
+    }
+
+    let _: &dyn StdError = &MyError::Payload::<_, false>("Hello");
+}
+
+#[test]
+fn test_box_self_verbose() {
+    #[derive(Error, Debug)]
+    pub enum MyError<Payload, const C: bool> {
+        #[error("Recurse")]
+        #[allow(dead_code)]
+        Recurse(#[source] Box<MyError<Payload, C>>),
+        #[error("Optional")]
+        #[allow(dead_code)]
+        Optional(#[source] Option<Box<MyError<Payload, C>>>),
+        #[error("Payload")]
+        Payload(Payload),
+    }
+
+    let _: &dyn StdError = &MyError::Payload::<_, false>("Hello");
 }

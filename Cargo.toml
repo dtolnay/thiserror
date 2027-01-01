@@ -1,6 +1,6 @@
 [package]
 name = "thiserror"
-version = "2.0.20"
+version = "2.0.30"
 authors = ["David Tolnay <dtolnay@gmail.com>"]
 categories = ["rust-patterns", "no-std"]
 description = "derive(Error)"
@@ -9,7 +9,7 @@ edition = "2021"
 keywords = ["error", "error-handling", "derive"]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/dtolnay/thiserror"
-rust-version = "1.71"
+rust-version = "1.81"
 
 [features]
 default = ["std"]
@@ -28,13 +28,13 @@ default = ["std"]
 std = []
 
 [dependencies]
-thiserror-impl = { version = "=2.0.20", path = "impl" }
+thiserror-impl = { version = "=2.0.30", path = "impl" }
 
 [dev-dependencies]
 anyhow = "1.0.73"
 ref-cast = "1.0.18"
 rustversion = "1.0.13"
-trybuild = { version = "1.0.108", features = ["diff"] }
+trybuild = { version = "1.0.125", features = ["diff"] }
 
 [workspace]
 members = ["impl", "tests/no-std"]

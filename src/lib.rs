@@ -242,7 +242,7 @@
 //!       // Accessors for anything we do want to expose publicly.
 //!   }
 //!
-//!   // Private and free to change across minor version of the crate.
+//!   // Private and free to change across minor versions of the crate.
 //!   #[derive(Error, Debug)]
 //!   enum ErrorRepr {
 //!       # /*
@@ -260,7 +260,7 @@
 //! [`Display`]: std::fmt::Display
 
 #![no_std]
-#![doc(html_root_url = "https://docs.rs/thiserror/2.0.20")]
+#![doc(html_root_url = "https://docs.rs/thiserror/2.0.30")]
 #![allow(
     clippy::elidable_lifetime_names,
     clippy::module_name_repetitions,

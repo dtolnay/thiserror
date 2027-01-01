@@ -116,3 +116,64 @@ fn test_assoc_type_equality_constraint() {
         },
     );
 }
+
+// Regression test for https://github.com/dtolnay/thiserror/issues/332
+#[test]
+fn test_turbofish() {
+    #[derive(Error, Debug)]
+    #[error(
+        "{} {} {}",
+        None::<i32>.is_some(),
+        Vec::<Vec<u8>>::new().len(),
+        (0..3).filter(|_| Option::<Box<dyn Fn(u8) -> u8>>::None.is_none()).count(),
+    )]
+    pub struct Error;
+
+    assert("false 0 3", Error);
+}
+
+#[test]
+fn test_shorthand_in_struct_literal() {
+    #[derive(Debug)]
+    #[allow(dead_code)]
+    pub struct Pair<'a> {
+        first: &'a u8,
+        second: &'a u8,
+    }
+
+    #[derive(Error, Debug)]
+    #[error("{:?}", Pair { first: .a, second: .b })]
+    pub struct Error {
+        a: u8,
+        b: u8,
+    }
+
+    assert("Pair { first: 1, second: 2 }", Error { a: 1, b: 2 });
+}
+
+// Regression test for https://github.com/dtolnay/thiserror/issues/470
+#[test]
+fn test_shorthand_after_range() {
+    #[derive(Error, Debug)]
+    #[error("{:?}", .0 .. .1)]
+    struct RangeError(usize, usize);
+
+    #[derive(Error, Debug)]
+    #[error("{:?}", .. .end)]
+    struct RangeToError {
+        end: usize,
+    }
+
+    #[derive(Error, Debug)]
+    #[error("{:?}", 0.. .0.len())]
+    struct RangeEndError(Vec<u8>);
+
+    #[derive(Error, Debug)]
+    #[error("{:?} {:?} {:?}", .0 ..= .1, .0 .., ..)]
+    struct OtherRanges(usize, usize);
+
+    assert("2..5", RangeError(2, 5));
+    assert("..4", RangeToError { end: 4 });
+    assert("0..3", RangeEndError(vec![1, 2, 3]));
+    assert("2..=5 2.. ..", OtherRanges(2, 5));
+}
