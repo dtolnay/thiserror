@@ -3,6 +3,8 @@ error[E0599]: the method `as_dyn_error` exists for reference `&NotError`, but it
   |
 4 | pub struct NotError;
   | ------------------- doesn't satisfy `NotError: std::error::Error` or `NotError: thiserror::__private30::AsDynError<'_>`
+5 |
+6 | #[derive(Error, Debug)]
 ...
 9 |     Broken(#[source] NotError),
   |            ^^^^^^^^^ method cannot be called on `&NotError` due to unsatisfied trait bounds

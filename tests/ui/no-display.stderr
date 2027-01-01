@@ -6,6 +6,8 @@ error[E0599]: the method `as_display` exists for reference `&NoDisplay`, but its
 ...
 7 | #[error("thread: {thread}")]
   |         ^^^^^^^^^^^^^^^^^^ method cannot be called on `&NoDisplay` due to unsatisfied trait bounds
+8 | pub struct Error {
+9 |     thread: NoDisplay,
   |
   = note: the following trait bounds were not satisfied:
           `NoDisplay: std::fmt::Display`
