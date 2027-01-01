@@ -159,7 +159,7 @@ fn impl_struct(input: Struct) -> TokenStream {
         for (field, bound) in display_implied_bounds {
             let field = &input.fields[field];
             if field.contains_generic {
-                display_inferred_bounds.insert(field.ty, bound);
+                infer_fmt_bound(&mut display_inferred_bounds, field.ty, bound);
             }
         }
         let display_where_clause = display_inferred_bounds.augment_where_clause(input.generics);
@@ -433,7 +433,7 @@ fn impl_enum(input: Enum) -> TokenStream {
             for (field, bound) in display_implied_bounds {
                 let field = &variant.fields[field];
                 if field.contains_generic {
-                    display_inferred_bounds.insert(field.ty, bound);
+                    infer_fmt_bound(&mut display_inferred_bounds, field.ty, bound);
                 }
             }
             let ident = &variant.ident;
@@ -539,6 +539,24 @@ fn fields_pat(fields: &[Field]) -> TokenStream {
         }
         None => quote!({}),
     }
+}
+
+// Infer `T: Display` instead of `&'a T: Display`. The latter in a where-clause
+// would take precedence over the standard library's `impl Display for &T` when
+// formatting any other `&'b T`, incorrectly forcing 'b to be equal to 'a.
+fn infer_fmt_bound(bounds: &mut InferredBounds, mut ty: &Type, bound: Trait) {
+    loop {
+        ty = match ty {
+            // References implement Pointer regardless of the type they refer to.
+            Type::Reference(_) if bound == Trait::Pointer => return,
+            // All other fmt traits are implemented by forwarding to the referent.
+            Type::Reference(ty) => &ty.elem,
+            Type::Group(ty) => &ty.elem,
+            Type::Paren(ty) => &ty.elem,
+            _ => break,
+        };
+    }
+    bounds.insert(ty, bound);
 }
 
 fn use_as_display(needs_as_display: bool) -> Option<TokenStream> {
