@@ -88,6 +88,9 @@ fn test_box_self() {
         #[error("Recurse")]
         #[allow(dead_code)]
         Recurse(#[source] Box<Self>),
+        #[error("Optional")]
+        #[allow(dead_code)]
+        Optional(#[source] Option<Box<Self>>),
         #[error("Payload")]
         Payload(Payload),
     }
@@ -102,6 +105,9 @@ fn test_box_self_verbose() {
         #[error("Recurse")]
         #[allow(dead_code)]
         Recurse(#[source] Box<MyError<Payload, C>>),
+        #[error("Optional")]
+        #[allow(dead_code)]
+        Optional(#[source] Option<Box<MyError<Payload, C>>>),
         #[error("Payload")]
         Payload(Payload),
     }
