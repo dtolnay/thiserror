@@ -248,3 +248,13 @@ fn format_generic_shapes() {
     let _ = ArrayError([NoFormat, NoFormat]);
     let _ = RefError(&NoFormat);
 }
+
+// Regression test for https://github.com/dtolnay/thiserror/issues/493
+#[test]
+fn test_ref_with_explicit_bound() {
+    #[derive(Debug, Error)]
+    #[error("{0}")]
+    struct RefError<'a, T: Display>(&'a T);
+
+    assert_eq!(RefError(&1).to_string(), "1");
+}
