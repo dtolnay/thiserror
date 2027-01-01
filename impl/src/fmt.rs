@@ -17,6 +17,8 @@ impl Display<'_> {
         let raw_args = self.args.clone();
         let FmtArguments {
             named: user_named_args,
+            named_self: user_named_self,
+            unnamed_self,
             first_unnamed,
         } = explicit_named_args.parse2(raw_args).unwrap();
 
@@ -36,6 +38,7 @@ impl Display<'_> {
         let mut implied_bounds = BTreeSet::new();
         let mut bindings = Vec::new();
         let mut macro_named_args = BTreeSet::new();
+        let mut next_unnamed = 0usize;
 
         self.requires_fmt_machinery = self.requires_fmt_machinery || fmt.contains('}');
 
@@ -51,15 +54,13 @@ impl Display<'_> {
             let Some(next) = read.chars().next() else {
                 return Ok(());
             };
-            let member = match next {
-                '}' => {
-                    // `{}` displays extra argument 0. `#[error("{}", self)]`
-                    // recurses through Display the same way `{self}` does.
-                    if first_unnamed.as_ref().is_some_and(extra_arg_is_self) {
-                        infinite_recursive = true;
-                    }
-                    continue;
-                }
+            enum Placeholder {
+                ImplicitPositional,
+                UserNamed(IdentUnraw),
+                Member(MemberUnraw),
+            }
+            let placeholder = match next {
+                '}' | ':' => Placeholder::ImplicitPositional,
                 '0'..='9' => {
                     let int = take_int(&mut read);
                     if !extra_positional_arguments_allowed {
@@ -69,7 +70,9 @@ impl Display<'_> {
                         }
                     }
                     match int.parse::<u32>() {
-                        Ok(index) => MemberUnraw::Unnamed(Index { index, span }),
+                        Ok(index) => {
+                            Placeholder::Member(MemberUnraw::Unnamed(Index { index, span }))
+                        }
                         Err(_) => return Ok(()),
                     }
                 }
@@ -87,9 +90,10 @@ impl Display<'_> {
                     if user_named_args.contains(&ident) {
                         // Refers to a named argument written by the user, not to field.
                         out += repr;
-                        continue;
+                        Placeholder::UserNamed(ident)
+                    } else {
+                        Placeholder::Member(MemberUnraw::Named(ident))
                     }
-                    MemberUnraw::Named(ident)
                 }
                 _ => continue,
             };
@@ -112,10 +116,11 @@ impl Display<'_> {
                 // Not a valid argument reference, e.g. field access like
                 // {span.line}. Let rustc produce the diagnostic without
                 // inferring a bound from the trailing character.
-                out += &member.to_string();
+                if let Placeholder::Member(member) = placeholder {
+                    out += &member.to_string();
+                }
                 continue;
             }
-            let mut bonus_display = false;
             let bound = match spec.chars().next_back() {
                 Some('?') => Trait::Debug,
                 Some('o') => Trait::Octal,
@@ -125,18 +130,33 @@ impl Display<'_> {
                 Some('b') => Trait::Binary,
                 Some('e') => Trait::LowerExp,
                 Some('E') => Trait::UpperExp,
-                Some(_) => Trait::Display,
-                None => {
-                    bonus_display = true;
-                    has_bonus_display = true;
-                    Trait::Display
-                }
+                Some(_) | None => Trait::Display,
             };
+            if spec.contains(".*") {
+                next_unnamed += 1;
+            }
+            let member = match placeholder {
+                Placeholder::ImplicitPositional => {
+                    let index = next_unnamed;
+                    next_unnamed += 1;
+                    infinite_recursive |= bound == Trait::Display && unnamed_self.contains(&index);
+                    continue;
+                }
+                Placeholder::UserNamed(ident) => {
+                    infinite_recursive |=
+                        bound == Trait::Display && user_named_self.contains(&ident);
+                    continue;
+                }
+                Placeholder::Member(member) => member,
+            };
+            let bonus_display = spec.is_empty();
+            has_bonus_display |= bonus_display;
             infinite_recursive |= member == *"self" && bound == Trait::Display;
-            infinite_recursive |= bound == Trait::Display
-                && matches!(&member, MemberUnraw::Unnamed(index) if index.index == 0)
-                && first_unnamed.as_ref().is_some_and(extra_arg_is_self);
             let Some(&field) = member_index.get(&member) else {
+                if let MemberUnraw::Unnamed(index) = &member {
+                    infinite_recursive |=
+                        bound == Trait::Display && unnamed_self.contains(&(index.index as usize));
+                }
                 out += &member.to_string();
                 continue;
             };
@@ -192,6 +212,8 @@ impl Display<'_> {
 
 struct FmtArguments {
     named: BTreeSet<IdentUnraw>,
+    named_self: BTreeSet<IdentUnraw>,
+    unnamed_self: BTreeSet<usize>,
     first_unnamed: Option<TokenStream>,
 }
 
@@ -212,14 +234,19 @@ fn explicit_named_args(input: ParseStream) -> Result<FmtArguments> {
     input.parse::<TokenStream>().unwrap();
     Ok(FmtArguments {
         named: BTreeSet::new(),
+        named_self: BTreeSet::new(),
+        unnamed_self: BTreeSet::new(),
         first_unnamed: None,
     })
 }
 
 fn try_explicit_named_args(input: ParseStream) -> Result<FmtArguments> {
     let mut syn_full = None;
+    let mut unnamed_index = 0usize;
     let mut args = FmtArguments {
         named: BTreeSet::new(),
+        named_self: BTreeSet::new(),
+        unnamed_self: BTreeSet::new(),
         first_unnamed: None,
     };
 
@@ -229,15 +256,17 @@ fn try_explicit_named_args(input: ParseStream) -> Result<FmtArguments> {
             break;
         }
 
-        let mut begin_unnamed = None;
-        if input.peek(Ident::peek_any) && input.peek2(Token![=]) && !input.peek2(Token![==]) {
-            let ident: IdentUnraw = input.parse()?;
-            input.parse::<Token![=]>()?;
-            args.named.insert(ident);
-        } else {
-            begin_unnamed = Some(input.fork());
-        }
+        let named_ident =
+            if input.peek(Ident::peek_any) && input.peek2(Token![=]) && !input.peek2(Token![==]) {
+                let ident: IdentUnraw = input.parse()?;
+                input.parse::<Token![=]>()?;
+                args.named.insert(ident.clone());
+                Some(ident)
+            } else {
+                None
+            };
 
+        let begin_expr = input.fork();
         let ahead = input.fork();
         if *syn_full.get_or_insert_with(is_syn_full) && ahead.parse::<Expr>().is_ok() {
             input.advance_to(&ahead);
@@ -245,10 +274,19 @@ fn try_explicit_named_args(input: ParseStream) -> Result<FmtArguments> {
             scan_expr(input)?;
         }
 
-        if let Some(begin_unnamed) = begin_unnamed {
-            if args.first_unnamed.is_none() {
-                args.first_unnamed = Some(between(&begin_unnamed, input));
+        let expr_tokens = between(&begin_expr, input);
+        if let Some(ident) = named_ident {
+            if extra_arg_is_self(&expr_tokens) {
+                args.named_self.insert(ident);
             }
+        } else {
+            if extra_arg_is_self(&expr_tokens) {
+                args.unnamed_self.insert(unnamed_index);
+            }
+            if args.first_unnamed.is_none() {
+                args.first_unnamed = Some(expr_tokens);
+            }
+            unnamed_index += 1;
         }
     }
 
@@ -258,6 +296,8 @@ fn try_explicit_named_args(input: ParseStream) -> Result<FmtArguments> {
 fn fallback_explicit_named_args(input: ParseStream) -> Result<FmtArguments> {
     let mut args = FmtArguments {
         named: BTreeSet::new(),
+        named_self: BTreeSet::new(),
+        unnamed_self: BTreeSet::new(),
         first_unnamed: None,
     };
 
@@ -301,6 +341,13 @@ fn extra_arg_is_self(tokens: &TokenStream) -> bool {
     let mut iter = tokens.clone().into_iter();
     match (iter.next(), iter.next()) {
         (Some(TokenTree::Ident(ident)), None) => ident == "self",
+        (Some(TokenTree::Group(group)), None) if group.delimiter() == Delimiter::Parenthesis => {
+            extra_arg_is_self(&group.stream())
+        }
+        (Some(TokenTree::Punct(punct)), Some(rest)) if punct.as_char() == '&' => {
+            let rest_tokens = iter::once(rest).chain(iter).collect();
+            extra_arg_is_self(&rest_tokens)
+        }
         _ => false,
     }
 }
