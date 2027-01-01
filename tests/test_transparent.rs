@@ -134,7 +134,7 @@ fn test_box_self() {
     pub enum MyError<Payload, const C: bool> {
         #[error(transparent)]
         #[allow(dead_code)]
-        Recurse(Box<MyError<Payload, C>>),
+        Recurse(Box<Self>),
         #[error("Payload")]
         Payload(Payload),
     }
@@ -241,4 +241,18 @@ fn test_inherent_as_dyn_error_does_not_shadow_conversion() {
             .unwrap()
             .to_string()
     );
+}
+
+#[test]
+fn test_box_self_verbose() {
+    #[derive(Error, Debug)]
+    pub enum MyError<Payload, const C: bool> {
+        #[error(transparent)]
+        #[allow(dead_code)]
+        Recurse(Box<MyError<Payload, C>>),
+        #[error("Payload")]
+        Payload(Payload),
+    }
+
+    let _: &dyn StdError = &MyError::Payload::<_, false>("Hello");
 }

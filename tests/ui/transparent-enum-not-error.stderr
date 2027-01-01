@@ -1,18 +1,20 @@
 error[E0599]: the method `__thiserror_as_dyn_error` exists for reference `&String`, but its trait bounds were not satisfied
  --> tests/ui/transparent-enum-not-error.rs:5:13
   |
+3 | #[derive(Error, Debug)]
+4 | pub enum Error {
 5 |     #[error(transparent)]
   |             ^^^^^^^^^^^ method cannot be called on `&String` due to unsatisfied trait bounds
   |
  ::: $RUST/alloc/src/string.rs
   |
   | pub struct String {
-  | ----------------- doesn't satisfy `String: std::error::Error` or `String: thiserror::__private29::AsDynError<'_>`
+  | ----------------- doesn't satisfy `String: std::error::Error` or `String: thiserror::__private30::AsDynError<'_>`
   |
   = note: the following trait bounds were not satisfied:
           `String: std::error::Error`
-          which is required by `String: thiserror::__private29::AsDynError<'_>`
+          which is required by `String: thiserror::__private30::AsDynError<'_>`
           `String: std::error::Error`
-          which is required by `&String: thiserror::__private29::AsDynError<'_>`
+          which is required by `&String: thiserror::__private30::AsDynError<'_>`
           `str: Sized`
-          which is required by `str: thiserror::__private29::AsDynError<'_>`
+          which is required by `str: thiserror::__private30::AsDynError<'_>`

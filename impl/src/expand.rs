@@ -47,13 +47,14 @@ fn impl_struct(input: Struct) -> TokenStream {
         })
     } else if let Some(source_field) = input.source_field() {
         let source = &source_field.member;
-        if source_field.contains_generic {
-            let ty = unoptional_type(source_field.ty);
-            if is_box_self(&input.ident, input.generics, source_field.ty) {
-                error_inferred_bounds.insert(ty, quote!('static));
-            } else {
-                error_inferred_bounds.insert(ty, quote!(::thiserror::#private::Error + 'static));
-            }
+        let unoptional_type = unoptional_type(source_field.ty);
+        if is_box_self(&input.ident, input.generics, unoptional_type) {
+            error_inferred_bounds.insert(unoptional_type, quote!('static));
+        } else if source_field.contains_generic {
+            error_inferred_bounds.insert(
+                unoptional_type,
+                quote!(::thiserror::#private::Error + 'static),
+            );
         }
         let asref = if type_is_option(source_field.ty) {
             Some(quote_spanned!(source.span()=> .as_ref()?))
@@ -253,13 +254,11 @@ fn impl_enum(input: Enum) -> TokenStream {
                 }
             } else if let Some(source_field) = variant.source_field() {
                 let source = &source_field.member;
-                if source_field.contains_generic {
-                    let ty = unoptional_type(source_field.ty);
-                    if is_box_self(&input.ident, input.generics, source_field.ty) {
-                        error_inferred_bounds.insert(ty, quote!('static));
-                    } else {
-                        error_inferred_bounds.insert(ty, quote!(::thiserror::#private::Error + 'static));
-                    }
+                let unoptional_type = unoptional_type(source_field.ty);
+                if is_box_self(&input.ident, input.generics, unoptional_type) {
+                    error_inferred_bounds.insert(unoptional_type, quote!('static));
+                } else if source_field.contains_generic {
+                    error_inferred_bounds.insert(unoptional_type, quote!(::thiserror::#private::Error + 'static));
                 }
                 let asref = if type_is_option(source_field.ty) {
                     Some(quote_spanned!(source.span()=> .as_ref()?))
@@ -585,9 +584,8 @@ fn type_is_option(ty: &Type) -> bool {
     type_parameter_of(ty, "Option").is_some()
 }
 
-fn unoptional_type(ty: &Type) -> TokenStream {
-    let unoptional = type_parameter_of(ty, "Option").unwrap_or(ty);
-    quote!(#unoptional)
+fn unoptional_type(ty: &Type) -> &Type {
+    type_parameter_of(ty, "Option").unwrap_or(ty)
 }
 
 fn is_box_self(self_ident: &Ident, self_generics: &Generics, field: &Type) -> bool {
@@ -598,6 +596,10 @@ fn is_box_self(self_ident: &Ident, self_generics: &Generics, field: &Type) -> bo
     if inner.qself.is_some() || inner.path.leading_colon.is_some() || inner.path.segments.len() != 1
     {
         return false;
+    }
+
+    if inner.path.is_ident("Self") {
+        return true;
     }
 
     let segment = inner.path.segments.last().unwrap();
