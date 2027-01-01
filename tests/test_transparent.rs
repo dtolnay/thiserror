@@ -134,6 +134,20 @@ fn test_box_self() {
     pub enum MyError<Payload, const C: bool> {
         #[error(transparent)]
         #[allow(dead_code)]
+        Recurse(Box<Self>),
+        #[error("Payload")]
+        Payload(Payload),
+    }
+
+    let _: &dyn StdError = &MyError::Payload::<_, false>("Hello");
+}
+
+#[test]
+fn test_box_self_verbose() {
+    #[derive(Error, Debug)]
+    pub enum MyError<Payload, const C: bool> {
+        #[error(transparent)]
+        #[allow(dead_code)]
         Recurse(Box<MyError<Payload, C>>),
         #[error("Payload")]
         Payload(Payload),
