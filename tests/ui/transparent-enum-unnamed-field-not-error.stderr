@@ -1,6 +1,8 @@
 error[E0599]: the method `as_dyn_error` exists for reference `&String`, but its trait bounds were not satisfied
  --> tests/ui/transparent-enum-unnamed-field-not-error.rs:5:13
   |
+3 | #[derive(Error, Debug)]
+4 | pub enum Error {
 5 |     #[error(transparent)]
   |             ^^^^^^^^^^^ method cannot be called on `&String` due to unsatisfied trait bounds
   |
