@@ -19,6 +19,10 @@ impl IdentUnraw {
     pub fn to_local(&self) -> Ident {
         let unraw = self.0.unraw();
         let repr = unraw.to_string();
+        if repr == "gen" {
+            // A keyword since edition 2024, but syn parses it as an Ident.
+            return Ident::new_raw(&repr, unraw.span());
+        }
         if syn::parse_str::<Ident>(&repr).is_err() {
             if let "_" | "super" | "self" | "Self" | "crate" = repr.as_str() {
                 // Some identifiers are never allowed to appear as raw, like r#self and r#_.
@@ -138,5 +142,21 @@ impl ToTokens for MemberUnraw {
             MemberUnraw::Named(ident) => ident.to_local().to_tokens(tokens),
             MemberUnraw::Unnamed(index) => index.to_tokens(tokens),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::IdentUnraw;
+    use proc_macro2::{Ident, Span};
+
+    #[test]
+    fn test_to_local() {
+        let local = |ident| IdentUnraw::new(ident).to_local().to_string();
+        assert_eq!(local(Ident::new("gen", Span::call_site())), "r#gen");
+        assert_eq!(local(Ident::new_raw("gen", Span::call_site())), "r#gen");
+        assert_eq!(local(Ident::new("foo", Span::call_site())), "foo");
+        assert_eq!(local(Ident::new("fn", Span::call_site())), "r#fn");
+        assert_eq!(local(Ident::new("self", Span::call_site())), "self");
     }
 }
