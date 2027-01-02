@@ -149,6 +149,71 @@ impl Display<'_> {
                 formatvar = IdentUnraw::new(format_ident!("_{}", formatvar.to_string()));
             }
             formatvar.set_span(span);
+            // In a container with unnamed fields, a positional parameter in
+            // the format spec (`{0:1$}`) refers to a field just like the
+            // argument itself does, so rewrite it to a named binding. In a
+            // container with named fields it refers to an extra positional
+            // argument supplied by the user and is left alone.
+            let param_rewrites: Vec<(usize, usize, u32)> = if extra_positional_arguments_allowed {
+                Vec::new()
+            } else {
+                spec_digit_parameters(spec)
+                    .into_iter()
+                    .filter(|&(_, _, index)| {
+                        member_index.contains_key(&MemberUnraw::Unnamed(Index { index, span }))
+                    })
+                    .collect()
+            };
+            if !param_rewrites.is_empty() {
+                if let Some(first_unnamed) = &first_unnamed {
+                    let msg = format!("ambiguous reference to positional arguments by number in a {container}; change this to a named argument");
+                    return Err(Error::new_spanned(first_unnamed, msg));
+                }
+                let mut rewritten_spec = String::new();
+                let mut copied = 0;
+                let mut param_bindings = Vec::new();
+                for &(start, end, index) in &param_rewrites {
+                    let mut param_var = IdentUnraw::new(format_ident!("__param{}", index));
+                    while user_named_args.contains(&param_var) {
+                        param_var = IdentUnraw::new(format_ident!("_{}", param_var.to_string()));
+                    }
+                    param_var.set_span(span);
+                    rewritten_spec += &spec[copied..start];
+                    rewritten_spec += &param_var.to_string();
+                    copied = end;
+                    param_bindings.push((param_var, index));
+                }
+                rewritten_spec += &spec[copied..];
+                out += &formatvar.to_string();
+                out += &rewritten_spec;
+                out.push('}');
+                read = &read[end_spec + 1..];
+                if macro_named_args.insert(formatvar.clone()) {
+                    let mut binding_value = match &member {
+                        MemberUnraw::Unnamed(index) => format_ident!("_{}", index),
+                        MemberUnraw::Named(ident) => ident.to_local(),
+                    };
+                    binding_value.set_span(span.resolved_at(fields[field].member.span()));
+                    let wrapped_binding_value = if bonus_display {
+                        quote_spanned!(span=> #binding_value.as_display())
+                    } else if bound == Trait::Pointer {
+                        quote!(::thiserror::#private::Var(#binding_value))
+                    } else {
+                        binding_value.into_token_stream()
+                    };
+                    bindings.push((formatvar.to_local(), wrapped_binding_value));
+                }
+                for (param_var, index) in param_bindings {
+                    if macro_named_args.insert(param_var.clone()) {
+                        let param_field =
+                            member_index[&MemberUnraw::Unnamed(Index { index, span })];
+                        let mut binding_value = format_ident!("_{}", index);
+                        binding_value.set_span(span.resolved_at(fields[param_field].member.span()));
+                        bindings.push((param_var.to_local(), binding_value.into_token_stream()));
+                    }
+                }
+                continue;
+            }
             out += &formatvar.to_string();
             if !macro_named_args.insert(formatvar.clone()) {
                 // Already added to bindings by a previous use.
@@ -284,6 +349,73 @@ fn is_syn_full() -> bool {
         Ok(Expr::Block(_)) => true,
         Ok(_) => unreachable!(),
     }
+}
+
+/// Positional parameters (`1$`) used as the width or precision of a format
+/// spec, as `(start, end, index)` byte ranges of the digits within `spec`.
+/// `spec` is the trimmed text between the argument and the closing brace,
+/// starting with `:`.
+fn spec_digit_parameters(spec: &str) -> Vec<(usize, usize, u32)> {
+    let chars: Vec<(usize, char)> = spec.char_indices().collect();
+    let mut params = Vec::new();
+    // Skip the leading ':'.
+    let mut pos = 1;
+
+    let peek = |pos: usize| chars.get(pos).map(|&(_, c)| c);
+
+    // [[fill]align]
+    if matches!(peek(pos + 1), Some('<' | '^' | '>')) {
+        pos += 2;
+    } else if matches!(peek(pos), Some('<' | '^' | '>')) {
+        pos += 1;
+    }
+    // [sign]
+    if matches!(peek(pos), Some('+' | '-')) {
+        pos += 1;
+    }
+    // [#]
+    if peek(pos) == Some('#') {
+        pos += 1;
+    }
+
+    // Width, then precision: each is a count, a `parameter$`, or (for
+    // precision) `*`.
+    for precision in [false, true] {
+        if precision {
+            if peek(pos) != Some('.') {
+                break;
+            }
+            pos += 1;
+            if peek(pos) == Some('*') {
+                pos += 1;
+                continue;
+            }
+        }
+        let start = pos;
+        while matches!(peek(pos), Some('0'..='9')) {
+            pos += 1;
+        }
+        if pos > start {
+            if peek(pos) == Some('$') {
+                let (start_byte, _) = chars[start];
+                let end_byte = chars[pos].0;
+                if let Ok(index) = spec[start_byte..end_byte].parse::<u32>() {
+                    params.push((start_byte, end_byte, index));
+                }
+                pos += 1;
+            }
+        } else {
+            // A named parameter (`width$`) or no width/precision at all.
+            while matches!(peek(pos), Some(c) if c == '_' || unicode_ident::is_xid_continue(c)) {
+                pos += 1;
+            }
+            if peek(pos) == Some('$') {
+                pos += 1;
+            }
+        }
+    }
+
+    params
 }
 
 fn take_int<'a>(read: &mut &'a str) -> &'a str {
